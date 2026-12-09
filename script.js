@@ -46,82 +46,36 @@ if ('IntersectionObserver' in window && !reduceMotion) {
 document.querySelector('#current-year').textContent = String(new Date().getFullYear());
 
 const soundtrackButton = document.querySelector('#soundtrack-toggle');
-const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-const melodyNotes = [220, 261.63, 329.63, 261.63, 174.61, 220, 261.63, 220, 261.63, 329.63, 392, 329.63, 196, 246.94, 293.66, 246.94];
-const chordRoots = [110, 87.31, 130.81, 98];
-let soundtrackContext;
-let soundtrackGain;
-let soundtrackTimer;
-let soundtrackStep = 0;
-
-function playSoundtrackTone(frequency, duration, volume, waveform) {
-  const oscillator = soundtrackContext.createOscillator();
-  const envelope = soundtrackContext.createGain();
-  const startTime = soundtrackContext.currentTime;
-
-  oscillator.type = waveform;
-  oscillator.frequency.setValueAtTime(frequency, startTime);
-  envelope.gain.setValueAtTime(0.0001, startTime);
-  envelope.gain.exponentialRampToValueAtTime(volume, startTime + 0.035);
-  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-  oscillator.connect(envelope);
-  envelope.connect(soundtrackGain);
-  oscillator.start(startTime);
-  oscillator.stop(startTime + duration + 0.02);
-}
-
-function playSoundtrackStep() {
-  const noteIndex = soundtrackStep % melodyNotes.length;
-  playSoundtrackTone(melodyNotes[noteIndex], 0.46, 0.15, 'triangle');
-  playSoundtrackTone(melodyNotes[noteIndex] * 2, 0.25, 0.035, 'sine');
-
-  if (noteIndex % 4 === 0) {
-    const chordRoot = chordRoots[noteIndex / 4];
-    playSoundtrackTone(chordRoot, 1.8, 0.05, 'sine');
-    playSoundtrackTone(chordRoot * 1.5, 1.5, 0.025, 'sine');
-    playSoundtrackTone(chordRoot * 2, 1.2, 0.015, 'sine');
-  }
-
-  soundtrackStep = (noteIndex + 1) % melodyNotes.length;
-}
+const soundtrackAudio = document.querySelector('#portfolio-music');
 
 function updateSoundtrackButton(isPlaying) {
   soundtrackButton.setAttribute('aria-pressed', String(isPlaying));
   soundtrackButton.classList.toggle('is-playing', isPlaying);
   soundtrackButton.querySelector('.soundtrack-state').textContent = isPlaying ? 'SOUND ON' : 'PLAY MUSIC';
-  soundtrackButton.setAttribute('aria-label', isPlaying ? 'Turn off ambient soundtrack' : 'Play ambient soundtrack');
-  soundtrackButton.title = isPlaying ? 'Turn off ambient soundtrack' : 'Play ambient soundtrack';
+  soundtrackButton.setAttribute('aria-label', isPlaying ? 'Turn off music' : 'Play music');
+  soundtrackButton.title = isPlaying ? 'Turn off music' : 'Play music';
 }
 
-soundtrackButton.addEventListener('click', async () => {
-  if (!AudioContextConstructor) {
+soundtrackAudio.addEventListener('play', () => updateSoundtrackButton(true));
+soundtrackAudio.addEventListener('pause', () => updateSoundtrackButton(false));
+soundtrackAudio.addEventListener('error', () => {
     soundtrackButton.querySelector('.soundtrack-state').textContent = 'UNAVAILABLE';
-    soundtrackButton.setAttribute('aria-label', 'Audio is unavailable in this browser');
-    return;
-  }
+  soundtrackButton.setAttribute('aria-label', 'Music file could not be played');
+  soundtrackButton.title = 'Music file could not be played';
+});
 
-  if (!soundtrackContext) {
-    soundtrackContext = new AudioContextConstructor();
-    soundtrackGain = soundtrackContext.createGain();
-    soundtrackGain.gain.value = 0;
-    soundtrackGain.connect(soundtrackContext.destination);
+soundtrackButton.addEventListener('click', async () => {
+  if (soundtrackAudio.paused) {
+    try {
+      await soundtrackAudio.play();
+    } catch {
+      soundtrackButton.querySelector('.soundtrack-state').textContent = 'UNAVAILABLE';
+      soundtrackButton.setAttribute('aria-label', 'Music file could not be played');
+      soundtrackButton.title = 'Music file could not be played';
+    }
+  } else {
+    soundtrackAudio.pause();
   }
-
-  if (soundtrackButton.getAttribute('aria-pressed') === 'true') {
-    window.clearInterval(soundtrackTimer);
-    soundtrackGain.gain.setTargetAtTime(0, soundtrackContext.currentTime, 0.12);
-    updateSoundtrackButton(false);
-    window.setTimeout(() => {
-      if (soundtrackButton.getAttribute('aria-pressed') === 'false') soundtrackContext.suspend();
-    }, 700);
-    return;
-  }
-
-  await soundtrackContext.resume();
-  soundtrackGain.gain.setTargetAtTime(0.68, soundtrackContext.currentTime, 0.16);
-  playSoundtrackStep();
-  soundtrackTimer = window.setInterval(playSoundtrackStep, 480);
-  updateSoundtrackButton(true);
 });
 
 document.querySelector('#contact-form').addEventListener('submit', (event) => {
